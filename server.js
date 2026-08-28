@@ -1,5 +1,5 @@
 const express = require('express')
-const { getAuthors, getPostsByAuthorId } = require('./db')
+const { getAuthors, getPostsByAuthorIds} = require('./db')
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -12,11 +12,24 @@ app.get('/api/authors-with-posts', async (req, res) => {
 
   const authors = await getAuthors()
 
-  const result = []
-  for (const author of authors) {
-    const authorPosts = await getPostsByAuthorId(author.id)
-    result.push({ ...author, posts: authorPosts })
+  const authorIds = authors.map(author => author.id)
+
+const posts = await getPostsByAuthorIds(authorIds)
+
+const postsByAuthor = new Map()
+
+for (const post of posts) {
+  if (!postsByAuthor.has(post.authorId)) {
+    postsByAuthor.set(post.authorId, [])
   }
+
+  postsByAuthor.get(post.authorId).push(post)
+}
+
+const result = authors.map(author => ({
+  ...author,
+  posts: postsByAuthor.get(author.id) || []
+}))
 
   const durationMs = Date.now() - start
   res.json({ durationMs, authors: result })
